@@ -2,3 +2,62 @@ url: https://chiver.github.io/finalproject
 template:
   bootstrap: 5
 
+navbar:
+  structure:
+    left: [cpsc, nors, proposal, reference, articles]
+    right: [search, github, lightswitch]
+  components:
+    cpsc:
+      text: Cross-border recalls
+      href: articles/cpsc_crossborder.html
+    nors:
+      text: Multistate outbreaks
+      href: articles/nors_multistate.html
+    proposal:
+      text: Proposal
+      href: articles/proposal.html
+
+articles:
+- title: Final project reports
+  desc: The two analyses that make up the project. Start here.
+  navbar: Reports
+  contents:
+  - cpsc_crossborder
+  - nors_multistate
+- title: Proposal
+  navbar: Proposal
+  contents:
+  - proposal
+- title: Course template material
+  desc: Instructions and suggestions that came with the BST260 project template.
+  navbar: Course template
+  contents:
+  - instructions
+  - stubs
+
+reference:
+- title: CPSC recalls
+  desc: Data and functions for the cross-border e-commerce analysis.
+  contents:
+  - cpscrecalls
+  - fetch_cpsc_recalls
+  - flatten_cpsc
+  - code_cpsc
+  - classify_channel
+  - classify_origin
+  - parse_injuries
+  - parse_units
+  - classify_product
+  - classify_hazard
+- title: CDC NORS outbreaks
+  desc: Data and functions for the multistate outbreak analysis.
+  contents:
+  - waterborne
+  - tidy_waterborne
+  - etiology_group
+- title: Other class datasets
+  desc: Datasets shipped with the course template. They are not used in the reports.
+  contents:
+  - cdcmurd
+  - cdcfiremort
+  - gunleg

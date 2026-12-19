@@ -1,16 +1,30 @@
 <urlset xmlns = 'http://www.sitemaps.org/schemas/sitemap/0.9'>
 <url><loc>https://chiver.github.io/finalproject/404.html</loc></url>
 <url><loc>https://chiver.github.io/finalproject/LICENSE-text.html</loc></url>
+<url><loc>https://chiver.github.io/finalproject/articles/cpsc_crossborder.html</loc></url>
 <url><loc>https://chiver.github.io/finalproject/articles/index.html</loc></url>
 <url><loc>https://chiver.github.io/finalproject/articles/instructions.html</loc></url>
+<url><loc>https://chiver.github.io/finalproject/articles/nors_multistate.html</loc></url>
 <url><loc>https://chiver.github.io/finalproject/articles/proposal.html</loc></url>
 <url><loc>https://chiver.github.io/finalproject/articles/stubs.html</loc></url>
 <url><loc>https://chiver.github.io/finalproject/authors.html</loc></url>
 <url><loc>https://chiver.github.io/finalproject/index.html</loc></url>
 <url><loc>https://chiver.github.io/finalproject/reference/cdcfiremort.html</loc></url>
 <url><loc>https://chiver.github.io/finalproject/reference/cdcmurd.html</loc></url>
+<url><loc>https://chiver.github.io/finalproject/reference/classify_channel.html</loc></url>
+<url><loc>https://chiver.github.io/finalproject/reference/classify_hazard.html</loc></url>
+<url><loc>https://chiver.github.io/finalproject/reference/classify_origin.html</loc></url>
+<url><loc>https://chiver.github.io/finalproject/reference/classify_product.html</loc></url>
+<url><loc>https://chiver.github.io/finalproject/reference/code_cpsc.html</loc></url>
+<url><loc>https://chiver.github.io/finalproject/reference/cpscrecalls.html</loc></url>
+<url><loc>https://chiver.github.io/finalproject/reference/etiology_group.html</loc></url>
+<url><loc>https://chiver.github.io/finalproject/reference/fetch_cpsc_recalls.html</loc></url>
+<url><loc>https://chiver.github.io/finalproject/reference/flatten_cpsc.html</loc></url>
 <url><loc>https://chiver.github.io/finalproject/reference/gunleg.html</loc></url>
 <url><loc>https://chiver.github.io/finalproject/reference/index.html</loc></url>
+<url><loc>https://chiver.github.io/finalproject/reference/parse_injuries.html</loc></url>
+<url><loc>https://chiver.github.io/finalproject/reference/parse_units.html</loc></url>
+<url><loc>https://chiver.github.io/finalproject/reference/tidy_waterborne.html</loc></url>
 <url><loc>https://chiver.github.io/finalproject/reference/waterborne.html</loc></url>
 </urlset>
 

@@ -1,18 +1,25 @@
 Package: finalproject
-Title: BST260 Final Project: Analyses of Public Health Datasets
-Version: 0.0.3
+Title: BST260 Final Project: Product Safety in Cross-Border E-Commerce and
+    Multistate Foodborne Outbreaks
+Version: 1.0.0
 Authors@R:
     person(given = "Zipiao",
            family = "Wan",
            role = c("aut", "cre"),
            email = "wanzp.chiver2016@gmail.com")
 Description: This package holds the code, data and narrative for a BST260
-    (Fall 2026) final project. It documents the provenance of public health
-    datasets, reports descriptive statistics for the variables of interest,
-    and presents analyses with their findings and limitations. The results
-    are published as a pkgdown site on GitHub Pages.
+    (Fall 2026) final project. One analysis uses U.S. Consumer Product Safety
+    Commission recall notices to ask whether imported products sold only
+    online are recalled with more reported injuries than products sold in
+    stores. A second analysis uses CDC National Outbreak Reporting System data
+    to compare hospitalization in multistate and single-state foodborne
+    outbreaks. The package documents the provenance of both datasets, provides
+    the functions that tidy and code them, and publishes the reports as a
+    pkgdown site on GitHub Pages.
 Depends: R (>= 4.5.0)
-Suggests: knitr, testthat, rmarkdown, pkgdown, quarto
+Suggests: knitr, rmarkdown, pkgdown, quarto, jsonlite, ggplot2, dplyr, tidyr,
+    DT, plotly, scales, MASS
+LazyData: false
 License: Artistic-2.0
 VignetteBuilder: quarto
 Encoding: UTF-8

@@ -60,11 +60,12 @@ May 2023”):
 
 Coding plan:
 
-- A documented R function, `classify_channel()`, will apply a dictionary
-  of regular expressions (for example, `exclusively online`,
-  `online at`, marketplace domain names, `stores nationwide`) to the
-  “Sold At” text. The dictionary will be fixed before any outcome
-  tabulation.
+- A documented R function,
+  [`classify_channel()`](https://chiver.github.io/finalproject/reference/classify_channel.md),
+  will apply a dictionary of regular expressions (for example,
+  `exclusively online`, `online at`, marketplace domain names,
+  `stores nationwide`) to the “Sold At” text. The dictionary will be
+  fixed before any outcome tabulation.
 - **Validation:** I will hand-code a random sample of 100 recalls and
   report the agreement (sensitivity and specificity) of the automated
   classification.
@@ -184,8 +185,11 @@ package functions so they can be re-run when CPSC updates the database.
   models and findings for the main question
 - `vignettes/nors_multistate.qmd`: tidying, descriptive statistics,
   models and findings for the food question
-- R functions with roxygen documentation: `fetch_cpsc_recalls()`,
-  `classify_channel()`, `parse_injuries()`, `tidy_waterborne()`
+- R functions with roxygen documentation:
+  [`fetch_cpsc_recalls()`](https://chiver.github.io/finalproject/reference/fetch_cpsc_recalls.md),
+  [`classify_channel()`](https://chiver.github.io/finalproject/reference/classify_channel.md),
+  [`parse_injuries()`](https://chiver.github.io/finalproject/reference/parse_injuries.md),
+  [`tidy_waterborne()`](https://chiver.github.io/finalproject/reference/tidy_waterborne.md)
 - A README summarizing the questions, data and main findings, and the
   pkgdown site at <https://chiver.github.io/finalproject>
 

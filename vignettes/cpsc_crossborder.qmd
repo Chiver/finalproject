@@ -1,0 +1,454 @@
+---
+title: "Product safety in cross-border e-commerce: CPSC recalls, 2015-2025"
+author: "Zipiao Wan"
+date: 2026-12-18
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+library(finalproject)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+knitr::opts_chunk$set(fig.width = 7.5, fig.height = 4.2, dpi = 110)
+theme_set(theme_minimal(base_size = 12))
+pct <- function(x, d = 1) sprintf(paste0("%.", d, "f%%"), 100 * x)
+or_ci <- function(m, term) {
+  est <- exp(cbind(coef(m), confint.default(m)))[term, ]
+  sprintf("%.2f (95%% CI %.2f to %.2f)", est[1], est[2], est[3])
+}
+```
+
+# Investigative objective
+
+A growing share of U.S. consumer purchases is made on online marketplaces, and many of
+the products are made abroad and shipped straight to the buyer. The U.S. Consumer
+Product Safety Commission (CPSC) has said that this channel is hard to police. This
+report asks whether the concern is visible in the public recall record.
+
+> Among consumer product recalls announced by the CPSC from 2015 through 2025, are
+> recalls of products **made outside the United States and sold only online** more
+> likely to involve **reported injuries or deaths** than recalls of products that were
+> not sold online?
+
+The unit of analysis is one recall announcement. The exposure, outcome and confounders
+were fixed in the [proposal](proposal.html) before any outcome was tabulated. Two things
+changed during the work, and both are flagged where they occur: the reference group is
+"offline only" (stores, dealers and other physical outlets) and not strictly "stores",
+and the hand-coded validation sample was replaced by a browsable audit sample.
+
+# Data provenance
+
+| Item | Detail |
+|---|---|
+| Publisher | U.S. Consumer Product Safety Commission |
+| Service | Recall Retrieval Web Service (SaferProducts.gov REST API) |
+| Query | `https://www.saferproducts.gov/RestWebServices/Recall?format=json&RecallDateStart=2015-01-01&RecallDateEnd=2025-12-31` |
+| Access | public, no API key |
+| Retrieved | `r format(attr(get(data("cpscrecalls", package = "finalproject")), "retrieved"))` |
+| Build script | `inst/scripts/make_cpscrecalls.R` in this package |
+| Stored as | `data(cpscrecalls, package = "finalproject")` |
+
+The API returns one JSON object per recall with nested lists for products, injuries,
+retailers, importers, manufacturer countries, hazards and remedies. `flatten_cpsc()`
+pastes each list into one text field, so a recall is one row. No text is edited at that
+step. This dataset is not one of the class datasets; the proposal asked the teaching
+team to approve it.
+
+```{r}
+#| label: load
+data("cpscrecalls", package = "finalproject")
+dim(cpscrecalls)
+range(cpscrecalls$recall_date)
+```
+
+Three fields carry the information for this analysis. They are free text, as these
+examples show.
+
+```{r}
+#| label: raw-examples
+set.seed(260)
+ex <- cpscrecalls[sample(nrow(cpscrecalls), 4),
+                  c("recall_date", "sold_at_text", "injuries_text", "countries")]
+knitr::kable(ex, row.names = FALSE,
+             col.names = c("Recall date", "Sold At statement", "Injuries statement", "Made in"))
+```
+
+# Coding the variables
+
+All recoding is done by documented package functions, so the steps can be re-run when
+CPSC updates the database. `code_cpsc()` applies them in one call.
+
+```{r}
+#| label: code
+rec <- code_cpsc(cpscrecalls)
+```
+
+| Variable | Function | Rule |
+|---|---|---|
+| Sales channel | `classify_channel()` | *Online* if the Sold At text names online sale, a web address or a marketplace. *Physical* if it names stores, dealers, showrooms, distributors or similar. Both gives "Omnichannel". |
+| Origin | `classify_origin()` | "United States" if every listed manufacturing country is the U.S., otherwise "Imported". |
+| Exposure | `code_cpsc()` | Offline only (reference), Omnichannel, Domestic online-only, Cross-border online-only (imported and online only). |
+| Outcome | `parse_injuries()` | 1 if the Injuries text reports an injury, illness or death after negated phrases ("No injuries have been reported") are removed. |
+| Incidents | `parse_injuries()` | First count of reports, incidents or complaints in the text. |
+| Units | `parse_units()` | First number in the units statement. |
+| Product category | `classify_product()` | Keywords in the recall title. The CPSC product type field is empty for `r pct(mean(is.na(cpscrecalls$product_type)), 0)` of recalls. |
+| For children | `code_cpsc()` | Keywords such as child, infant, toy, crib in the title. |
+| Hazard type | `classify_hazard()` | Keywords in the hazard statement. |
+
+```{r}
+#| label: exposure-table
+tab <- as.data.frame.matrix(table(Channel = rec$channel, Origin = rec$origin))
+knitr::kable(tab, caption = "Recalls by sales channel (rows) and manufacturing origin (columns)")
+```
+
+## Audit sample
+
+The proposal planned a hand-coded validation of 100 recalls with sensitivity and
+specificity. That formal validation was not completed, so no accuracy figures are
+reported here. In its place, the table below shows a random sample of 100 recalls with
+the raw text next to the automated codes, so a reader can check the coding directly.
+Use the search box to filter, for example by "Amazon".
+
+```{r}
+#| label: audit
+set.seed(1118)
+audit <- rec[sample(nrow(rec), 100), ] |>
+  transmute(Date = recall_date,
+            `Sold At statement` = sold_at_text,
+            Channel = channel, Origin = origin,
+            `Injuries statement` = injuries_text,
+            `Injury coded` = any_injury, Incidents = n_incidents)
+DT::datatable(audit, rownames = FALSE, filter = "top",
+              options = list(pageLength = 5, scrollX = TRUE))
+```
+
+# Descriptive statistics
+
+```{r}
+#| label: analysis-set
+ana <- rec |>
+  filter(exposure != "Unknown", !is.na(any_injury), !is.na(units)) |>
+  mutate(exposure = droplevels(exposure), year_c = year - 2020)
+n_drop <- nrow(rec) - nrow(ana)
+```
+
+Of the `r nrow(rec)` recalls, `r n_drop` have no usable channel, origin, injury or
+units text and are left out. The analysis set has `r nrow(ana)` recalls.
+
+```{r}
+#| label: table1
+tab1 <- ana |>
+  group_by(Exposure = exposure) |>
+  summarise(
+    Recalls = n(),
+    `Share of recalls` = pct(n() / nrow(ana)),
+    `Median units (IQR)` = sprintf("%s (%s to %s)",
+      format(median(units), big.mark = ","),
+      format(quantile(units, .25), big.mark = ","),
+      format(quantile(units, .75), big.mark = ",")),
+    `For children` = pct(mean(for_children)),
+    `Any injury reported` = pct(mean(any_injury)),
+    `Median incident reports` = median(n_incidents, na.rm = TRUE),
+    `Any death reported` = sum(any_death),
+    .groups = "drop")
+knitr::kable(tab1, caption = "Characteristics of recalls by exposure group")
+```
+
+Cross-border online-only recalls are smaller (fewer units) and more often involve
+children's products than offline recalls. Omnichannel recalls are the largest.
+
+## Growth over time
+
+```{r}
+#| label: fig-time
+#| fig-cap: "Number of CPSC recalls per year by exposure group. Hover for counts."
+by_year <- ana |> count(year, exposure) |>
+  group_by(year) |> mutate(share = n / sum(n)) |> ungroup()
+p <- ggplot(by_year, aes(year, n, fill = exposure,
+                         text = paste0(exposure, "<br>", year, ": ", n, " recalls (",
+                                       pct(share), ")"))) +
+  geom_col() +
+  scale_x_continuous(breaks = 2015:2025) +
+  scale_fill_manual(values = c("#9aa5b1", "#4c78a8", "#f2cf5b", "#e45756")) +
+  labs(x = NULL, y = "Recalls", fill = NULL)
+plotly::ggplotly(p, tooltip = "text") |>
+  plotly::layout(legend = list(orientation = "h", y = -0.15))
+```
+
+```{r}
+#| label: share-numbers
+#| include: false
+sh <- by_year |> filter(exposure == "Cross-border online-only")
+sh15 <- sh$share[sh$year == 2015]; sh25 <- sh$share[sh$year == 2025]
+n15 <- sh$n[sh$year == 2015]; n25 <- sh$n[sh$year == 2025]
+```
+
+Cross-border online-only recalls rose from `r n15` in 2015 (`r pct(sh15)` of that
+year's recalls) to `r n25` in 2025 (`r pct(sh25)`). This is the clearest pattern in the
+data: the recall system now handles many more products of this kind than it did ten
+years ago.
+
+## Where the products were made
+
+```{r}
+#| label: countries
+ctry <- rec |>
+  filter(!is.na(countries)) |>
+  mutate(country = strsplit(countries, ";\\s*")) |>
+  unnest(country) |>
+  count(country, online_only = channel == "Online only") |>
+  group_by(country) |> mutate(total = sum(n)) |> ungroup() |>
+  filter(online_only) |>
+  transmute(Country = country, Recalls = total, `Online-only recalls` = n,
+            `Online-only share` = pct(n / total)) |>
+  arrange(desc(Recalls)) |> head(10)
+knitr::kable(ctry, caption = "Top 10 manufacturing countries (a recall with two countries is counted under both)")
+```
+
+## Product category and hazard type
+
+```{r}
+#| label: fig-category
+#| fig-cap: "Product category mix within each exposure group."
+ana |> count(exposure, category) |>
+  group_by(exposure) |> mutate(share = n / sum(n)) |>
+  ggplot(aes(share, exposure, fill = category)) +
+  geom_col() +
+  scale_x_continuous(labels = scales::percent) +
+  scale_fill_brewer(palette = "Set2") +
+  labs(x = "Share of recalls", y = NULL, fill = NULL) +
+  theme(legend.position = "bottom") +
+  guides(fill = guide_legend(nrow = 3))
+```
+
+```{r}
+#| label: hazard-table
+haz <- ana |> count(exposure, hazard) |>
+  group_by(exposure) |> mutate(share = pct(n / sum(n), 0)) |> ungroup() |>
+  select(-n) |> pivot_wider(names_from = exposure, values_from = share, values_fill = "0%")
+knitr::kable(haz, caption = "Primary hazard type by exposure group (column percentages)")
+```
+
+Channel and product mix are strongly related. Vehicles and outdoor power equipment are
+sold almost only through dealers, while children's products make up a large part of
+online-only recalls. Suffocation, strangulation and entrapment hazards are much more
+common among cross-border online-only recalls than in the other groups. Many of these
+notices concern products that break a mandatory standard, such as infant sleep products
+and dressers.
+
+# Unadjusted comparison
+
+```{r}
+#| label: fig-unadjusted
+#| fig-cap: "Proportion of recalls with at least one reported injury, with 95% Wilson confidence intervals."
+unadj <- ana |>
+  group_by(exposure) |>
+  summarise(n = n(), x = sum(any_injury), .groups = "drop") |>
+  rowwise() |>
+  mutate(p = x / n,
+         lo = prop.test(x, n, correct = FALSE)$conf.int[1],
+         hi = prop.test(x, n, correct = FALSE)$conf.int[2]) |>
+  ungroup()
+ggplot(unadj, aes(p, exposure)) +
+  geom_pointrange(aes(xmin = lo, xmax = hi), colour = "#4c78a8", linewidth = 0.9) +
+  geom_text(aes(label = sprintf("%s (%d/%d)", pct(p), x, n)), vjust = -1.1, size = 3.4) +
+  scale_x_continuous(labels = scales::percent, limits = c(0, 0.4)) +
+  labs(x = "Recalls with a reported injury", y = NULL)
+```
+
+```{r}
+#| label: unadj-numbers
+#| include: false
+u <- setNames(unadj$p, unadj$exposure)
+```
+
+The answer to the main question, before adjustment, is no. An injury is reported in
+`r pct(u["Cross-border online-only"])` of cross-border online-only recalls, compared
+with `r pct(u["Offline only"])` of offline-only recalls and `r pct(u["Omnichannel"])` of
+omnichannel recalls.
+
+# Adjusted models
+
+The primary model is a logistic regression of any reported injury on exposure, with the
+confounders named in the proposal: product category, recall year, log10 of units
+recalled, and whether the product is for children. Hazard type is not in the primary
+model because it may lie on the causal pathway.
+
+```{r}
+#| label: models
+m0 <- glm(any_injury ~ exposure, family = binomial, data = ana)
+m1 <- glm(any_injury ~ exposure + category + year_c + log10(units) + for_children,
+          family = binomial, data = ana)
+m2 <- update(m1, . ~ . + hazard)
+
+tidy_or <- function(m, label) {
+  ci <- confint.default(m)
+  data.frame(model = label, term = names(coef(m)), or = exp(coef(m)),
+             lo = exp(ci[, 1]), hi = exp(ci[, 2]), p = summary(m)$coefficients[, 4],
+             row.names = NULL)
+}
+ors <- bind_rows(tidy_or(m0, "Unadjusted"), tidy_or(m1, "Adjusted"),
+                 tidy_or(m2, "Adjusted + hazard type")) |>
+  filter(grepl("^exposure", term)) |>
+  mutate(term = sub("^exposure", "", term),
+         model = factor(model, levels = c("Unadjusted", "Adjusted", "Adjusted + hazard type")))
+```
+
+```{r}
+#| label: fig-forest
+#| fig-cap: "Odds ratios for any reported injury, compared with offline-only recalls. Bars are 95% Wald confidence intervals."
+ggplot(ors, aes(or, term, colour = model)) +
+  geom_vline(xintercept = 1, linetype = 2, colour = "grey50") +
+  geom_pointrange(aes(xmin = lo, xmax = hi), position = position_dodge(width = 0.6)) +
+  scale_x_log10(breaks = c(0.25, 0.5, 1, 2)) +
+  scale_colour_manual(values = c("#9aa5b1", "#4c78a8", "#e45756")) +
+  labs(x = "Odds ratio (log scale)", y = NULL, colour = NULL) +
+  theme(legend.position = "bottom")
+```
+
+```{r}
+#| label: or-table
+ors |> transmute(Model = model, `Exposure (vs. offline only)` = term,
+                 `Odds ratio` = sprintf("%.2f", or),
+                 `95% CI` = sprintf("%.2f to %.2f", lo, hi),
+                 `p` = format.pval(p, digits = 2, eps = 0.001)) |>
+  knitr::kable()
+```
+
+Full coefficients of the primary model:
+
+```{r}
+#| label: full-model
+tidy_or(m1, "Adjusted") |> filter(term != "(Intercept)") |>
+  transmute(Term = term, `Odds ratio` = sprintf("%.2f", or),
+            `95% CI` = sprintf("%.2f to %.2f", lo, hi),
+            p = format.pval(p, digits = 2, eps = 0.001)) |>
+  knitr::kable()
+```
+
+The unadjusted odds ratio for cross-border online-only recalls is
+`r or_ci(m0, "exposureCross-border online-only")`. After adjustment it is
+`r or_ci(m1, "exposureCross-border online-only")`. Most of the unadjusted gap is
+explained by the confounders, mainly the number of units: each tenfold increase in units
+recalled multiplies the odds of a reported injury by `r or_ci(m1, "log10(units)")`.
+Recalls of children's products are less likely to report an injury,
+`r or_ci(m1, "for_childrenTRUE")`. Omnichannel recalls keep higher odds of a reported
+injury than offline-only recalls, `r or_ci(m1, "exposureOmnichannel")`.
+
+## Incident counts
+
+The proposal planned a negative binomial model for the number of incident reports with
+log(units) as an offset. An offset assumes that reports grow in proportion to units. In
+these data reports per unit range from 0 to `r signif(max(ana$n_incidents / ana$units, na.rm = TRUE), 3)`,
+the offset model did not converge, and its intervals were not usable. The model below
+therefore enters log10(units) as a covariate, which lets the data estimate how reports
+scale with units.
+
+```{r}
+#| label: nb
+cnt <- ana |> filter(!is.na(n_incidents))
+nb <- MASS::glm.nb(n_incidents ~ exposure + category + year_c + for_children + log10(units),
+                   data = cnt, control = glm.control(maxit = 200))
+ci <- confint.default(nb)
+keep <- grepl("^exposure|units", names(coef(nb)))
+data.frame(Term = sub("^exposure", "", names(coef(nb))),
+           `Rate ratio` = sprintf("%.2f", exp(coef(nb))),
+           `95% CI` = sprintf("%.2f to %.2f", exp(ci[, 1]), exp(ci[, 2])),
+           check.names = FALSE)[keep, ] |>
+  knitr::kable(row.names = FALSE,
+               caption = "Rate ratios for the number of incident reports (negative binomial model); exposure groups are compared with offline-only recalls")
+```
+
+```{r}
+#| label: zero-share
+#| include: false
+p0 <- tapply(cnt$n_incidents == 0, cnt$exposure, mean)
+```
+
+`r sum(cnt$n_incidents == 0)` of the `r nrow(cnt)` recalls with a readable count report
+no incidents at all. That share is `r pct(p0["Cross-border online-only"], 0)` for
+cross-border online-only recalls and `r pct(p0["Offline only"], 0)` for offline-only
+recalls. Given the same product category, year and number of units, a cross-border
+online-only recall has `r or_ci(nb, "exposureCross-border online-only")` times the
+number of incident reports of an offline-only recall.
+
+## Sensitivity analyses
+
+```{r}
+#| label: sensitivity
+f <- any_injury ~ exposure + category + year_c + log10(units) + for_children
+all_lv <- rec |> filter(!is.na(any_injury), !is.na(units)) |>
+  mutate(year_c = year - 2020)
+sens <- list(
+  "Primary model" = m1,
+  "Excluding micromobility & batteries" =
+    glm(f, binomial, data = filter(ana, category != "Micromobility & batteries")),
+  "Recall years 2019-2025" = glm(f, binomial, data = filter(ana, year >= 2019)),
+  "Recall years 2015-2018" = glm(f, binomial, data = filter(ana, year <= 2018)),
+  "U.S.-only recalls (no joint recall)" = glm(f, binomial, data = filter(ana, !joint_recall))
+)
+bind_rows(lapply(names(sens), function(k) tidy_or(sens[[k]], k))) |>
+  filter(term == "exposureCross-border online-only") |>
+  transmute(Analysis = model, `Odds ratio, cross-border online-only` = sprintf("%.2f", or),
+            `95% CI` = sprintf("%.2f to %.2f", lo, hi)) |>
+  knitr::kable()
+```
+
+The proposal also planned to keep missing exposure as its own category. Only
+`r sum(rec$exposure == "Unknown")` recalls have an unknown exposure, which is too few to
+model, so that analysis is not shown.
+
+# Findings
+
+1. **The recall record does not show more reported injuries for cross-border
+   online-only products.** The share of recalls with a reported injury is lower for this
+   group than for offline-only recalls (`r pct(u["Cross-border online-only"])` against
+   `r pct(u["Offline only"])`). After adjustment for product category, year, units and
+   children's products the odds ratio is `r or_ci(m1, "exposureCross-border online-only")`,
+   and the confidence interval includes 1. The sensitivity analyses also give
+   confidence intervals that include 1; the estimate is above 1 only for 2015-2018, when
+   there were few recalls of this kind.
+2. **The number of such recalls has grown sharply**, from `r n15` in 2015 to `r n25` in
+   2025, when they were `r pct(sh25)` of all recalls in the analysis set.
+3. **These recalls look different in kind.** They cover fewer units, involve children's
+   products more often, and more often cite suffocation, strangulation or entrapment
+   hazards. This fits recalls that are triggered by a product failing a mandatory
+   standard and not by a pile of injury reports.
+4. **Scale predicts reported injuries.** The number of units recalled is the strongest
+   predictor of a reported injury in the model. Products sold through both stores and
+   online have the most units and the highest share of recalls with injuries.
+
+# Limitations
+
+- **Recalls are a selected sample.** A recall needs a firm that cooperates. Foreign
+  online sellers often do not, and CPSC then issues a unilateral warning, which is not in
+  this database. Hazardous cross-border products are therefore probably
+  under-represented, and the result above does not mean these products are safer.
+- **Injury reports depend on how complaints reach the firm and CPSC.** A product sold
+  for a short time by a small seller has fewer users and weaker complaint channels than
+  a product sold for years in national stores. Lower reported injury can reflect lower
+  exposure and weaker reporting, not lower risk per use. Units recalled only partly
+  adjusts for this.
+- **The exposure and outcome come from text rules.** The rules were not validated
+  against hand coding, so misclassification is not measured. The audit sample above is
+  provided so readers can judge it. "Offline only" includes dealers, distributors and
+  giveaways as well as stores.
+- **Product category and hazard type are keyword-based** because the CPSC type fields
+  are almost always empty.
+- **Origin is the manufacturing country, not the seller's location.** A product made in
+  China and sold online by a U.S. brand is counted as cross-border online-only.
+- **The estimates are associations.** Recalls are not a random sample of products, and
+  there is no denominator of products sold by channel.
+
+# Reproducibility
+
+```{r}
+#| label: session
+sessionInfo()
+```
