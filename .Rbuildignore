@@ -1,0 +1,6 @@
+^docs$
+^_pkgdown\.yml$
+^vignettes/\.quarto$
+^vignettes/.*_files$
+^\.github$
+^LICENSE$

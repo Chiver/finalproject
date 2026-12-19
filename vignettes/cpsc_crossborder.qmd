@@ -177,8 +177,10 @@ p <- ggplot(by_year, aes(year, n, fill = exposure,
   scale_x_continuous(breaks = 2015:2025) +
   scale_fill_manual(values = c("#9aa5b1", "#4c78a8", "#f2cf5b", "#e45756")) +
   labs(x = NULL, y = "Recalls", fill = NULL)
-plotly::ggplotly(p, tooltip = "text") |>
+w <- plotly::ggplotly(p, tooltip = "text") |>
   plotly::layout(legend = list(orientation = "h", y = -0.15))
+w$sizingPolicy$knitr$figure <- FALSE   # let the chart fill the text column
+w
 ```
 
 ```{r}
